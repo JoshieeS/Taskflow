@@ -10,7 +10,7 @@ interface NavProps {
 const NAV_ITEMS: { id: TabId; label: string; icon: string }[] = [
   { id: 'pending',  label: 'pending',  icon: '✓' },
   { id: 'done',    label: 'done',    icon: '≡' },
-  { id: 'cart', label: 'shared', icon: '⊡' },
+  { id: 'shared', label: 'shared', icon: '⊡' },
   { id: 'calendar', label: 'calendar', icon: '▦' },
   { id: 'stats',  label: 'stats',  icon: '◦' },
   { id: 'config', label: 'config', icon: '⚙' },

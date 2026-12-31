@@ -15,7 +15,7 @@ import ExportSheet from '@/components/ExportSheet'
 import BugReport from '@/components/BugReport'
 import ThemePicker from '@/components/ThemePicker'
 import CalendarView from '@/components/CalenderView'
-import SharedCart from '@/components/SharedCart'
+import SharedSpace from '@/components/SharedSpace'
 import LoadingScreen from '@/components/LoadingScreen'
 import { applyTheme, saveTheme, THEMES } from '@/components/ThemePicker'
 import ErrorBoundary from '@/components/ErrorBoundary'
@@ -291,8 +291,12 @@ export default function HomePage() {
                 </div>
               )}
 
-              {tab === 'cart' && (
-                <SharedCart userId={userId} />
+              {tab === 'shared' && (
+                <SharedSpace
+                  userId={userId}
+                  tasks={tasks}
+                  onUpdate={updateTask}
+                />
               )}
 
               {tab === 'calendar' && (
@@ -324,22 +328,15 @@ export default function HomePage() {
 
               {tab === 'config' && (
                 <div className="body scrollbar">
+
                   <div className="section-label">account</div>
                   <div className="setting-row">
-                    <span className="setting-key">// logged in as</span>
-                    <span className="setting-val">you</span>
+                    <span className="setting-key">// signed in as</span>
+                    <span className="setting-val" style={{ fontSize: 10, maxWidth: 160, textAlign: 'right', wordBreak: 'break-all' }}>
+                      {userName || 'you'}
+                    </span>
                   </div>
-                  <div className="setting-row" style={{ cursor: 'pointer' }} onClick={() => setShowExport(true)}>
-                    <span className="setting-key">// export tasks</span>
-                    <span className="setting-val">→</span>
-                  </div>
-                  <div className="setting-row" style={{ cursor: 'pointer' }} onClick={() => setShowBugReport(true)}>
-                    <span className="setting-key">// report a bug or have suggestions?</span>
-                    <span className="setting-val">→</span>
-                  </div>
-                  <ThemePicker userId={userId} />
-                  <div className="setting-row" style={{ cursor: 'pointer', marginTop: 20 }}
-                    onClick={() => supabase.auth.signOut()}>
+                  <div className="setting-row" style={{ cursor: 'pointer' }} onClick={() => supabase.auth.signOut()}>
                     <span className="setting-key">// sign out</span>
                     <span className="setting-val">→</span>
                   </div>
@@ -349,15 +346,29 @@ export default function HomePage() {
                     notifStatus={notifStatus}
                     onToggleNotifs={handleNotificationToggle}
                   />
-                  <div className="section-label" style={{ marginTop: 20 }}>sync</div>
+
+                  <ThemePicker userId={userId} />
+
+                  <div className="section-label" style={{ marginTop: 20 }}>data</div>
+                  <div className="setting-row" style={{ cursor: 'pointer' }} onClick={() => setShowExport(true)}>
+                    <span className="setting-key">// export tasks</span>
+                    <span className="setting-val">→</span>
+                  </div>
+
+                  <div className="section-label" style={{ marginTop: 20 }}>app</div>
                   <div className="setting-row">
-                    <span className="setting-key">// provider</span>
-                    <span className="setting-val">supabase</span>
+                    <span className="setting-key">// sync</span>
+                    <span className="setting-val">supabase · live</span>
                   </div>
                   <div className="setting-row">
-                    <span className="setting-key">// realtime</span>
-                    <span className="setting-val">enabled</span>
+                    <span className="setting-key">// version</span>
+                    <span className="setting-val" style={{ fontSize: 10 }}>{process.env.NEXT_PUBLIC_BUILD_ID ?? 'dev'}</span>
                   </div>
+                  <div className="setting-row" style={{ cursor: 'pointer' }} onClick={() => setShowBugReport(true)}>
+                    <span className="setting-key">// feedback</span>
+                    <span className="setting-val">→</span>
+                  </div>
+
                 </div>
               )}
             </main>
