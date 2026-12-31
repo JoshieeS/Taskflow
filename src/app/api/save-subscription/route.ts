@@ -1,68 +1,170 @@
 import { NextRequest } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
+import { createServerSupabaseClient } from '@/lib/supabase-server'
 
-function getServiceClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SERVICE_ROLE_KEY!
+type PushSubscriptionPayload = {
+  endpoint: string
+  keys: {
+    p256dh: string
+    auth: string
+  }
+}
+
+function isPushSubscription(
+  value: unknown
+): value is PushSubscriptionPayload {
+  if (typeof value !== 'object' || value === null){
+    return false
+  }
+
+  const sub = value as Record<string, unknown>
+
+  if (typeof sub.endpoint !== 'string') {
+    return false
+  }
+
+  if (!sub.endpoint.startsWith('https://')) {
+    return false
+  }
+
+  if (typeof sub.keys !== 'object' || sub.keys === null) {
+    return false
+  }
+
+  const keys = sub.keys as Record<string, unknown>
+  return (
+    typeof keys.p256dh === 'string' &&
+    keys.p256dh.length > 0 &&
+    typeof keys.auth === 'string' &&
+    keys.auth.length > 0
   )
 }
 
 export async function POST(req: NextRequest) {
-  const { sub, userId } = await req.json()
+  let sub: unknown
 
-  console.log('[save-subscription] userId:', userId)
-  console.log('[save-subscription] endpoint:', sub?.endpoint?.slice(0, 60))
-  console.log('[save-subscription] keys present:', !!sub?.keys?.p256dh, !!sub?.keys?.auth)
-
-  if (!userId || !sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) {
-    console.error('[save-subscription] missing fields')
+  try{
+    const body = await req.json()
+    sub = body?.sub
+  } catch {
     return Response.json(
-      { ok: false, reason: 'missing userId, endpoint, or keys' },
-      { status: 400 }
+      {
+        ok: false,
+        reason: 'Invalid JSON body'
+      },
+      {status: 400}
     )
   }
 
-  const supabase = getServiceClient()
+  const supabase = await createServerSupabaseClient()
 
-  const { data, error } = await supabase
+  const {
+    data: {user},
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError || !user) {
+    return Response.json(
+      {
+        ok: false,
+        reason: 'Unauthorized',
+      },
+      { status: 401 }
+    )
+  }
+
+  if (!isPushSubscription(sub)) {
+    return Response.json(
+      {
+        ok: false,
+        reason: 'Invalid Subscription Payload',
+      },
+      {status: 400}
+    )
+  }
+
+  console.log('[save-subscription] Valid Authentication Subscription Received')
+
+  const { error } = await supabase
     .from('push_subscriptions')
     .upsert({
-      user_id:  userId,
+      user_id:  user.id,
       endpoint: sub.endpoint,
       p256dh:   sub.keys.p256dh,
       auth_key: sub.keys.auth,
     }, { onConflict: 'endpoint' })
-    .select()
 
   if (error) {
     console.error('[save-subscription] DB error:', error)
     return Response.json({ ok: false, reason: error.message }, { status: 500 })
   }
 
-  console.log('[save-subscription] saved:', data)
-  return Response.json({ ok: true, saved: data })
+  console.log('[save-subscription] saved')
+  return Response.json({ ok: true })
 }
 
 export async function DELETE(req: NextRequest) {
-  const { endpoint, userId } = await req.json()
 
-  if (!userId || !endpoint) {
-    return Response.json({ ok: false, reason: 'missing fields' }, { status: 400 })
+  const supabase = await createServerSupabaseClient()
+
+  const {
+    data: {user},
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError || !user) {
+    return Response.json(
+      {
+        ok: false,
+        reason: 'Unauthorized',
+      },
+      { status: 401 }
+    )
+  }
+  let endpoint: unknown
+
+  try {
+    const body = await req.json()
+    endpoint = body?.endpoint
+  } catch {
+    return Response.json(
+      {
+        ok: false,
+        reason: 'Invalid JSON body'
+      },
+      { status: 400}
+    )
   }
 
-  const supabase = getServiceClient()
+  if (
+    typeof endpoint != 'string' ||
+    !endpoint.startsWith('https://')
+  ){
+    return Response.json(
+      {
+        ok: false,
+        reason: 'Invalid Subscription Endpoint',
+      },
+      {status: 400}
+    )
+  }
 
   const { error } = await supabase
-    .from('push_subscriptions')
-    .delete()
-    .eq('user_id', userId)
-    .eq('endpoint', endpoint)
+  .from('push_subscriptions')
+  .delete()
+  .eq('user_id', user.id)
+  .eq('endpoint', endpoint)
 
   if (error) {
-    console.error('[delete-subscription]', error)
-    return Response.json({ ok: false, reason: error.message }, { status: 500 })
-  }
+    console.error('[delete-subscription] Database error')
 
-  return Response.json({ ok: true })
+    return Response.json(
+      {
+        ok: false,
+        reason: 'Failed to delete subscription'
+      },
+      {status: 500}
+    )
+  }
+  return Response.json({ok: true})
+
 }

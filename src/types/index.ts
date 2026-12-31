@@ -26,6 +26,8 @@ export interface Task {
   created_at: string;
   updated_at: string;
   time_spent_seconds: number;
+  space_id    : string | null  
+  assigned_to : string | null  
 }
 
 export type NewTask = Omit<
@@ -33,4 +35,4 @@ export type NewTask = Omit<
   "id" | "user_id" | "created_at" | "updated_at"
 >;
 
-export type TabId = "pending" | "done" | "cart" | "stats" | "config" | "calendar";
+export type TabId = "pending" | "done" | "shared" | "stats" | "config" | "calendar";

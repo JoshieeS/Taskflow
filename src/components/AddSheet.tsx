@@ -20,6 +20,8 @@ const INITIAL_FORM: NewTask = {
   ai_enhanced: false,
   ai_title: false,
   time_spent_seconds: 0,
+  space_id: null,
+  assigned_to: null,
 }
 
 interface AddSheetProps {
